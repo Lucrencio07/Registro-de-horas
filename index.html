@@ -5,11 +5,11 @@
 <title>Registro mensual de horas</title>
 <style>
 *{box-sizing:border-box}body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f3f5f7;color:#1f2937;margin:0;padding:20px}
-main{max-width:1200px;margin:auto;background:white;border-radius:16px;padding:22px;box-shadow:0 4px 20px #0001}
+main{max-width:1280px;margin:auto;background:white;border-radius:16px;padding:22px;box-shadow:0 4px 20px #0001}
 h1{font-size:1.5rem;margin-top:0}.top{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px;align-items:flex-end}
 label{font-weight:600;display:block;font-size:.92rem}select,input{padding:9px;border:1px solid #cbd5e1;border-radius:8px;font:inherit;margin-top:4px}
 .table-wrap{overflow-x:auto;margin-top:12px}
-table{width:100%;border-collapse:collapse;min-width:900px}th,td{padding:8px 6px;border-bottom:1px solid #e5e7eb;text-align:center}
+table{width:100%;border-collapse:collapse;min-width:960px}th,td{padding:8px 6px;border-bottom:1px solid #e5e7eb;text-align:center;vertical-align:middle}
 th{background:#eaf1f8;font-size:.88rem}
 tr.weekend{background:#f8fafc}
 tr.holiday{background:#f0fdf4}
@@ -17,9 +17,22 @@ tr.holiday{background:#f0fdf4}
 .dow-label{display:block;font-size:.78rem;color:#64748b;font-weight:500;margin-top:2px}
 tr.weekend .dow-label{color:#2563eb;font-weight:600}
 tr.holiday .dow-label{color:#15803d;font-weight:600}
-input.time-input{width:100%;min-width:85px;text-align:center;padding:7px}
-input.note-input{width:100%;min-width:130px;padding:7px}
+
+/* Contenedor de múltiples tramos horarios */
+.shifts-col{min-width:255px}
+.shifts-list{display:flex;flex-direction:column;gap:6px;align-items:center}
+.shift-row{display:flex;align-items:center;justify-content:center;gap:6px;width:100%}
+.shift-sep{color:#94a3b8;font-weight:bold;font-size:.9rem}
+input.time-input{width:88px;text-align:center;padding:6px;margin-top:0}
+input.note-input{width:100%;min-width:130px;padding:7px;margin-top:0}
 input.time-input.invalid{border-color:#ef4444;background:#fef2f2}
+
+.btn-add-shift,.btn-del-shift{border-radius:6px;width:26px;height:26px;font-size:1rem;font-weight:bold;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0;line-height:1;transition:all .15s;flex-shrink:0}
+.btn-add-shift{border:1px solid #93c5fd;background:#eff6ff;color:#1d4ed8}
+.btn-add-shift:hover{background:#dbeafe;border-color:#3b82f6}
+.btn-del-shift{border:1px solid #fca5a5;background:#fee2e2;color:#b91c1c}
+.btn-del-shift:hover{background:#fecaca}
+
 .calc-cell{font-weight:500;white-space:nowrap;font-size:.9rem;color:#334155}
 .calc-cell.has-val{color:#1e3a8a;font-weight:600}
 .holiday-btn{border:1px solid #cbd5e1;border-radius:8px;padding:6px 10px;background:#f8fafc;color:#64748b;font-weight:600;font-size:.8rem;cursor:pointer;margin:0;transition:all .15s}
@@ -31,11 +44,11 @@ input.time-input.invalid{border-color:#ef4444;background:#fef2f2}
 .total-card.extra{background:#eff6ff;color:#1e3a8a}
 button#clear{border:0;border-radius:9px;padding:10px 14px;background:#245b8f;color:white;font-weight:600;cursor:pointer;margin-top:14px}
 .note{color:#64748b;font-size:.9rem;margin-top:12px}.day{width:46px}
-@media(max-width:600px){body{padding:8px}main{padding:12px}th,td{padding:4px;font-size:.82rem}input.time-input{min-width:72px;padding:5px}}
+@media(max-width:600px){body{padding:8px}main{padding:12px}th,td{padding:4px;font-size:.82rem}input.time-input{width:74px;padding:5px}.shifts-col{min-width:210px}}
 </style></head>
 <body><main>
 <h1>Registro mensual de horas trabajadas</h1>
-<p>Ingresá o elegí tus horarios (cada 30 min sugeridos); los totales diarios y mensuales se calculan automáticamente. Se guarda en este navegador.</p>
+<p>Ingresá o elegí tus horarios (cada 30 min sugeridos). Podés agregar varios turnos por día con el botón <strong>+</strong> al costado de Salida; los totales diarios y mensuales se suman automáticamente.</p>
 <div class="top">
   <label>Mes<br><select id="month"></select></label>
   <label>Año<br><input id="year" type="number" min="2000" max="2100" style="width:110px"></label>
@@ -49,8 +62,7 @@ button#clear{border:0;border-radius:9px;padding:10px 14px;background:#245b8f;col
   <th>Día</th>
   <th>Fecha</th>
   <th>Feriado</th>
-  <th>Entrada</th>
-  <th>Salida</th>
+  <th class="shifts-col">Horarios (Entrada → Salida)</th>
   <th>Horas</th>
   <th>Horas extras</th>
   <th>Horas extras (sábado)</th>
@@ -69,6 +81,7 @@ button#clear{border:0;border-radius:9px;padding:10px 14px;background:#245b8f;col
 </div>
 <button id="clear">Borrar registros del mes</button>
 <p class="note">
+  • <strong>Turnos múltiples:</strong> usá el botón <strong>+</strong> al costado de Salida para registrar horarios cortados (ej. 06:00 a 13:00 y 19:00 a 00:00). Todas las horas del día se suman antes de calcular extras.<br>
   • <strong>Lunes a viernes:</strong> hasta las "Horas laborales por día" cuentan como horas normales; el excedente pasa automáticamente a <em>Horas extras</em>.<br>
   • <strong>Sábados:</strong> todas las horas trabajadas van a <em>Horas extras (sábado)</em>.<br>
   • <strong>Domingos o días marcados como Feriado:</strong> todas las horas trabajadas van a <em>Horas extras (domingos y feriados)</em>.
@@ -112,6 +125,7 @@ function parseTime(str){
   } else {
     return null;
   }
+  if(h===24 && min===0) return '00:00';
   if(h>=0 && h<=23 && min>=0 && min<=59){
     return `${String(h).padStart(2,'0')}:${String(min).padStart(2,'0')}`;
   }
@@ -132,6 +146,19 @@ function fmtTotal(mins){
   return `${Math.floor(mins/60)} h ${mins%60} min (${(mins/60).toFixed(2)} h)`;
 }
 
+function createShiftRowHTML(inVal='', outVal='', removable=false){
+  const actionBtn = removable
+    ? '<button type="button" class="btn-del-shift" title="Quitar este turno">×</button>'
+    : '<button type="button" class="btn-add-shift" title="Agregar otro turno">+</button>';
+  return `
+    <div class="shift-row">
+      <input type="text" list="half-hours" class="time-input" data-field="in" value="${inVal}" placeholder="Entrada" maxlength="5" title="Entrada (HH:MM)">
+      <span class="shift-sep">→</span>
+      <input type="text" list="half-hours" class="time-input" data-field="out" value="${outVal}" placeholder="Salida" maxlength="5" title="Salida (HH:MM)">
+      ${actionBtn}
+    </div>`;
+}
+
 function load(){
   let data={};try{data=JSON.parse(localStorage.getItem(key())||'{}')}catch{}
   tbody.innerHTML='';let days=new Date(+y.value,+m.value+1,0).getDate();
@@ -139,7 +166,7 @@ function load(){
     let tr=document.createElement('tr');
     if(d>days){
       tr.style.opacity='.35';
-      tr.innerHTML=`<td>${d}</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td>`;
+      tr.innerHTML=`<td>${d}</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td>`;
       tbody.append(tr);continue;
     }
     let dateObj=new Date(+y.value,+m.value,d);
@@ -148,16 +175,24 @@ function load(){
     let v=data[d]||{};
     let isHol=Boolean(v.holiday);
 
+    let shifts=Array.isArray(v.shifts) && v.shifts.length>0
+      ? v.shifts
+      : [{in: v.in||'', out: v.out||''}];
+
+    let shiftsHTML=shifts.map((s,idx)=>createShiftRowHTML(s.in||'', s.out||'', idx>0)).join('');
+
     if(isHol) tr.classList.add('holiday');
     else if(dow===0 || dow===6) tr.classList.add('weekend');
     tr.dataset.dow=dow;
+    tr.dataset.day=d;
 
     tr.innerHTML=`
       <td class="day">${d}</td>
       <td class="date-cell">${String(d).padStart(2,'0')}/${String(+m.value+1).padStart(2,'0')}/${y.value}<span class="dow-label">${dowName}</span></td>
       <td><button type="button" class="holiday-btn ${isHol?'active':''}" data-day="${d}" aria-pressed="${isHol}">Feriado</button></td>
-      <td><input type="text" list="half-hours" class="time-input" data-day="${d}" data-field="in" value="${v.in||''}" placeholder="HH:MM" maxlength="5"></td>
-      <td><input type="text" list="half-hours" class="time-input" data-day="${d}" data-field="out" value="${v.out||''}" placeholder="HH:MM" maxlength="5"></td>
+      <td class="shifts-col">
+        <div class="shifts-list">${shiftsHTML}</div>
+      </td>
       <td class="hours calc-cell">—</td>
       <td class="ex-normal calc-cell">—</td>
       <td class="ex-sat calc-cell">—</td>
@@ -177,48 +212,59 @@ function calc(){
   let stdMins=hasStd ? Math.round(stdHours*60) : null;
 
   tbody.querySelectorAll('tr').forEach(tr=>{
-    let a=tr.querySelector('[data-field="in"]'),
-        b=tr.querySelector('[data-field="out"]'),
-        holBtn=tr.querySelector('.holiday-btn'),
-        cellNorm=tr.querySelector('.hours'),
+    let day=tr.dataset.day;
+    let cellNorm=tr.querySelector('.hours'),
         cellEx=tr.querySelector('.ex-normal'),
         cellSat=tr.querySelector('.ex-sat'),
         cellSun=tr.querySelector('.ex-sun');
-    if(!a||!b||!cellNorm)return;
+    if(!day||!cellNorm)return;
 
-    let day=a.dataset.day;
     let dow=Number(tr.dataset.dow); // 0=Dom, 1..5=Lun-Vie, 6=Sab
+    let holBtn=tr.querySelector('.holiday-btn');
     let isHol=holBtn.classList.contains('active');
     let v=data[day]||{};
 
-    let pA=parseTime(a.value), pB=parseTime(b.value);
+    let workedTotal=0;
+    let shiftsData=[];
 
-    a.classList.toggle('invalid', a.value.trim()!=='' && !pA);
-    b.classList.toggle('invalid', b.value.trim()!=='' && !pB);
+    tr.querySelectorAll('.shift-row').forEach(sRow=>{
+      let a=sRow.querySelector('[data-field="in"]'),
+          b=sRow.querySelector('[data-field="out"]');
+      let pA=parseTime(a.value), pB=parseTime(b.value);
 
-    v.in=pA || a.value.trim();
-    v.out=pB || b.value.trim();
+      a.classList.toggle('invalid', a.value.trim()!=='' && !pA);
+      b.classList.toggle('invalid', b.value.trim()!=='' && !pB);
+
+      let inStr=pA || a.value.trim();
+      let outStr=pB || b.value.trim();
+      shiftsData.push({in: inStr, out: outStr});
+
+      if(pA && pB){
+        let worked=toMins(pB)-toMins(pA);
+        if(worked<=0 && pA!==pB) worked+=1440;
+        if(worked>0) workedTotal+=worked;
+      }
+    });
+
+    v.shifts=shiftsData;
     v.holiday=isHol;
     v.note=tr.querySelector('[data-field="note"]').value;
-    delete v.ex; delete v.exSat; delete v.exSun; delete v.autoEx;
+    delete v.in; delete v.out; delete v.ex; delete v.exSat; delete v.exSun; delete v.autoEx;
     data[day]=v;
 
     let normMins=0, exMins=0, satMins=0, sunMins=0;
 
-    if(pA && pB){
-      let worked=toMins(pB)-toMins(pA);
-      if(worked<0) worked+=1440;
-
+    if(workedTotal>0){
       if(isHol || dow===0){
-        sunMins=worked;
+        sunMins=workedTotal;
       } else if(dow===6){
-        satMins=worked;
+        satMins=workedTotal;
       } else {
-        if(hasStd && worked>stdMins){
+        if(hasStd && workedTotal>stdMins){
           normMins=stdMins;
-          exMins=worked-stdMins;
+          exMins=workedTotal-stdMins;
         } else {
-          normMins=worked;
+          normMins=workedTotal;
         }
       }
     }
@@ -245,21 +291,40 @@ function calc(){
   document.getElementById('total-sun').textContent=`Extras (dom. y feriados): ${fmtTotal(sumSun)}`;
 }
 
-// Encender / apagar botón de Feriado
+// Eventos de botones dentro de la tabla (Feriado, +, Eliminar turno)
 tbody.addEventListener('click', e=>{
-  let btn=e.target.closest('.holiday-btn');
-  if(!btn) return;
-  let tr=btn.closest('tr');
-  let dow=Number(tr.dataset.dow);
-  let active=btn.classList.toggle('active');
-  btn.textContent='Feriado';
-  btn.setAttribute('aria-pressed', active);
+  let holBtn=e.target.closest('.holiday-btn');
+  if(holBtn){
+    let tr=holBtn.closest('tr');
+    let dow=Number(tr.dataset.dow);
+    let active=holBtn.classList.toggle('active');
+    holBtn.setAttribute('aria-pressed', active);
 
-  tr.classList.toggle('holiday', active);
-  if(!active && (dow===0 || dow===6)) tr.classList.add('weekend');
-  else tr.classList.remove('weekend');
+    tr.classList.toggle('holiday', active);
+    if(!active && (dow===0 || dow===6)) tr.classList.add('weekend');
+    else tr.classList.remove('weekend');
 
-  calc();
+    calc();
+    return;
+  }
+
+  let addBtn=e.target.closest('.btn-add-shift');
+  if(addBtn){
+    let list=addBtn.closest('.shifts-list');
+    list.insertAdjacentHTML('beforeend', createShiftRowHTML('', '', true));
+    let inputs=list.querySelectorAll('input[data-field="in"]');
+    if(inputs.length) inputs[inputs.length-1].focus();
+    calc();
+    return;
+  }
+
+  let delBtn=e.target.closest('.btn-del-shift');
+  if(delBtn){
+    let row=delBtn.closest('.shift-row');
+    row.remove();
+    calc();
+    return;
+  }
 });
 
 // Formatear automáticamente al salir del campo
