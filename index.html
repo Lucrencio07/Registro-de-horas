@@ -48,7 +48,7 @@ button#clear{border:0;border-radius:9px;padding:10px 14px;background:#245b8f;col
 </style></head>
 <body><main>
 <h1>Registro mensual de horas trabajadas</h1>
-<p>Ingresá o elegí tus horarios (cada 30 min sugeridos). Podés agregar varios turnos por día con el botón <strong>+</strong> al costado de Salida; los totales diarios y mensuales se suman automáticamente.</p>
+<p>Ingresá o elegí tus horarios (cada 30 min sugeridos). Podés agregar varios turnos por día con el botón <strong>+</strong> al costado de Salida; los tramos que cruzan las 00:00 se reparten automáticamente entre el día de inicio y el día siguiente.</p>
 <div class="top">
   <label>Mes<br><select id="month"></select></label>
   <label>Año<br><input id="year" type="number" min="2000" max="2100" style="width:110px"></label>
@@ -81,7 +81,7 @@ button#clear{border:0;border-radius:9px;padding:10px 14px;background:#245b8f;col
 </div>
 <button id="clear">Borrar registros del mes</button>
 <p class="note">
-  • <strong>Turnos múltiples:</strong> usá el botón <strong>+</strong> al costado de Salida para registrar horarios cortados (ej. 06:00 a 13:00 y 19:00 a 00:00). Todas las horas del día se suman antes de calcular extras.<br>
+  • <strong>Turnos que cruzan medianoche:</strong> si entrás un sábado a las 18:00 y salís a las 01:00 del domingo, las horas hasta las 00:00 (6 h) suman en sábado y la hora de 00:00 a 01:00 (1 h) se imputa automáticamente al domingo.<br>
   • <strong>Lunes a viernes:</strong> hasta las "Horas laborales por día" cuentan como horas normales; el excedente pasa automáticamente a <em>Horas extras</em>.<br>
   • <strong>Sábados:</strong> todas las horas trabajadas van a <em>Horas extras (sábado)</em>.<br>
   • <strong>Domingos o días marcados como Feriado:</strong> todas las horas trabajadas van a <em>Horas extras (domingos y feriados)</em>.
@@ -108,7 +108,8 @@ const now=new Date();m.value=now.getMonth();y.value=now.getFullYear();
 const savedStd=localStorage.getItem('std_daily_hours');
 if(savedStd!==null) stdInput.value=savedStd;
 
-function key(){return `hours_${y.value}_${m.value}`}
+function monthKey(yr, mo){return `hours_${yr}_${mo}`}
+function currentKey(){return monthKey(y.value, m.value)}
 
 function parseTime(str){
   if(!str) return null;
@@ -159,9 +160,45 @@ function createShiftRowHTML(inVal='', outVal='', removable=false){
     </div>`;
 }
 
+// Divide un tramo horario en segmentos diarios [ { year, month, day, mins } ]
+function splitShiftByMidnight(yr, mo, day, pA, pB){
+  let startM=toMins(pA);
+  let endM=toMins(pB);
+  let totalSpan=endM-startM;
+  if(totalSpan<=0 && pA!==pB) totalSpan+=1440;
+  if(totalSpan<=0) return [];
+
+  let segments=[];
+  let cursor=startM;
+  let remaining=totalSpan;
+  let offsetDay=0;
+
+  while(remaining>0){
+    let dayStart = offsetDay===0 ? cursor : 0;
+    let minsUntilMidnight = 1440 - dayStart;
+    let take = Math.min(remaining, minsUntilMidnight);
+
+    let dObj=new Date(yr, mo, day + offsetDay);
+    segments.push({
+      year: dObj.getFullYear(),
+      month: dObj.getMonth(),
+      day: dObj.getDate(),
+      mins: take
+    });
+
+    remaining -= take;
+    offsetDay += 1;
+    cursor = 0;
+  }
+  return segments;
+}
+
 function load(){
-  let data={};try{data=JSON.parse(localStorage.getItem(key())||'{}')}catch{}
-  tbody.innerHTML='';let days=new Date(+y.value,+m.value+1,0).getDate();
+  let data={};try{data=JSON.parse(localStorage.getItem(currentKey())||'{}')}catch{}
+  tbody.innerHTML='';
+  let yr=+y.value, mo=+m.value;
+  let days=new Date(yr,mo+1,0).getDate();
+
   for(let d=1;d<=31;d++){
     let tr=document.createElement('tr');
     if(d>days){
@@ -169,7 +206,7 @@ function load(){
       tr.innerHTML=`<td>${d}</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td>`;
       tbody.append(tr);continue;
     }
-    let dateObj=new Date(+y.value,+m.value,d);
+    let dateObj=new Date(yr,mo,d);
     let dow=dateObj.getDay(); // 0=Dom, 6=Sab
     let dowName=daysOfWeek[dow];
     let v=data[d]||{};
@@ -188,7 +225,7 @@ function load(){
 
     tr.innerHTML=`
       <td class="day">${d}</td>
-      <td class="date-cell">${String(d).padStart(2,'0')}/${String(+m.value+1).padStart(2,'0')}/${y.value}<span class="dow-label">${dowName}</span></td>
+      <td class="date-cell">${String(d).padStart(2,'0')}/${String(mo+1).padStart(2,'0')}/${yr}<span class="dow-label">${dowName}</span></td>
       <td><button type="button" class="holiday-btn ${isHol?'active':''}" data-day="${d}" aria-pressed="${isHol}">Feriado</button></td>
       <td class="shifts-col">
         <div class="shifts-list">${shiftsHTML}</div>
@@ -204,29 +241,31 @@ function load(){
 }
 
 function calc(){
-  let data={};try{data=JSON.parse(localStorage.getItem(key())||'{}')}catch{};
-  let sumNormal=0, sumEx=0, sumSat=0, sumSun=0;
+  let yr=+y.value, mo=+m.value;
+  let daysInMonth=new Date(yr,mo+1,0).getDate();
 
-  let stdHours=parseFloat(stdInput.value);
-  let hasStd=!isNaN(stdHours) && stdHours>0;
-  let stdMins=hasStd ? Math.round(stdHours*60) : null;
+  let currentMonthData={};
+  try{currentMonthData=JSON.parse(localStorage.getItem(currentKey())||'{}')}catch{}
+
+  // Acumuladores de minutos por día para el mes actual (incluyendo minutos heredados del día anterior)
+  let dayMinutesMap={};
+  for(let d=1;d<=daysInMonth;d++){
+    dayMinutesMap[d]=0;
+  }
+
+  // Mapa para guardar minutos que cruzan hacia el mes siguiente si aplica
+  let nextMonthAdd={};
 
   tbody.querySelectorAll('tr').forEach(tr=>{
-    let day=tr.dataset.day;
-    let cellNorm=tr.querySelector('.hours'),
-        cellEx=tr.querySelector('.ex-normal'),
-        cellSat=tr.querySelector('.ex-sat'),
-        cellSun=tr.querySelector('.ex-sun');
-    if(!day||!cellNorm)return;
+    let day=Number(tr.dataset.day);
+    if(!day || day>daysInMonth) return;
 
-    let dow=Number(tr.dataset.dow); // 0=Dom, 1..5=Lun-Vie, 6=Sab
     let holBtn=tr.querySelector('.holiday-btn');
-    let isHol=holBtn.classList.contains('active');
-    let v=data[day]||{};
+    let isHol=holBtn ? holBtn.classList.contains('active') : false;
+    let noteEl=tr.querySelector('[data-field="note"]');
+    let v=currentMonthData[day]||{};
 
-    let workedTotal=0;
     let shiftsData=[];
-
     tr.querySelectorAll('.shift-row').forEach(sRow=>{
       let a=sRow.querySelector('[data-field="in"]'),
           b=sRow.querySelector('[data-field="out"]');
@@ -240,18 +279,48 @@ function calc(){
       shiftsData.push({in: inStr, out: outStr});
 
       if(pA && pB){
-        let worked=toMins(pB)-toMins(pA);
-        if(worked<=0 && pA!==pB) worked+=1440;
-        if(worked>0) workedTotal+=worked;
+        let segs=splitShiftByMidnight(yr, mo, day, pA, pB);
+        segs.forEach(seg=>{
+          if(seg.year===yr && seg.month===mo){
+            dayMinutesMap[seg.day] = (dayMinutesMap[seg.day]||0) + seg.mins;
+          } else {
+            let nKey=monthKey(seg.year, seg.month);
+            if(!nextMonthAdd[nKey]) nextMonthAdd[nKey]={};
+            nextMonthAdd[nKey][seg.day] = (nextMonthAdd[nKey][seg.day]||0) + seg.mins;
+          }
+        });
       }
     });
 
     v.shifts=shiftsData;
     v.holiday=isHol;
-    v.note=tr.querySelector('[data-field="note"]').value;
+    v.note=noteEl ? noteEl.value : (v.note||'');
     delete v.in; delete v.out; delete v.ex; delete v.exSat; delete v.exSun; delete v.autoEx;
-    data[day]=v;
+    currentMonthData[day]=v;
+  });
 
+  localStorage.setItem(currentKey(), JSON.stringify(currentMonthData));
+
+  let sumNormal=0, sumEx=0, sumSat=0, sumSun=0;
+  let stdHours=parseFloat(stdInput.value);
+  let hasStd=!isNaN(stdHours) && stdHours>0;
+  let stdMins=hasStd ? Math.round(stdHours*60) : null;
+
+  tbody.querySelectorAll('tr').forEach(tr=>{
+    let day=Number(tr.dataset.day);
+    if(!day || day>daysInMonth) return;
+
+    let cellNorm=tr.querySelector('.hours'),
+        cellEx=tr.querySelector('.ex-normal'),
+        cellSat=tr.querySelector('.ex-sat'),
+        cellSun=tr.querySelector('.ex-sun');
+    if(!cellNorm) return;
+
+    let dow=Number(tr.dataset.dow); // 0=Dom, 1..5=Lun-Vie, 6=Sab
+    let holBtn=tr.querySelector('.holiday-btn');
+    let isHol=holBtn ? holBtn.classList.contains('active') : false;
+
+    let workedTotal=dayMinutesMap[day]||0;
     let normMins=0, exMins=0, satMins=0, sunMins=0;
 
     if(workedTotal>0){
@@ -284,7 +353,6 @@ function calc(){
     cellSun.classList.toggle('has-val', sunMins>0);
   });
 
-  localStorage.setItem(key(),JSON.stringify(data));
   document.getElementById('total-normal').textContent=`Total horas normales: ${fmtTotal(sumNormal)}`;
   document.getElementById('total-extra').textContent=`Horas extras: ${fmtTotal(sumEx)}`;
   document.getElementById('total-sat').textContent=`Extras (sábado): ${fmtTotal(sumSat)}`;
@@ -347,6 +415,6 @@ stdInput.addEventListener('input', ()=>{
 
 m.addEventListener('change',load);
 y.addEventListener('change',load);
-document.getElementById('clear').onclick=()=>{if(confirm('¿Borrar todos los horarios, feriados y observaciones de este mes?')){localStorage.removeItem(key());load()}};
+document.getElementById('clear').onclick=()=>{if(confirm('¿Borrar todos los horarios, feriados y observaciones de este mes?')){localStorage.removeItem(currentKey());load()}};
 load();
 </script></body></html>
