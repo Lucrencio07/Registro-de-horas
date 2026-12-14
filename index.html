@@ -5,11 +5,11 @@
 <title>Registro mensual de horas</title>
 <style>
 *{box-sizing:border-box}body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f3f5f7;color:#1f2937;margin:0;padding:20px}
-main{max-width:1280px;margin:auto;background:white;border-radius:16px;padding:22px;box-shadow:0 4px 20px #0001}
+main{max-width:1380px;margin:auto;background:white;border-radius:16px;padding:22px;box-shadow:0 4px 20px #0001}
 h1{font-size:1.5rem;margin-top:0}.top{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px;align-items:flex-end}
 label{font-weight:600;display:block;font-size:.92rem}select,input{padding:9px;border:1px solid #cbd5e1;border-radius:8px;font:inherit;margin-top:4px}
 .table-wrap{overflow-x:auto;margin-top:12px}
-table{width:100%;border-collapse:collapse;min-width:960px}th,td{padding:8px 6px;border-bottom:1px solid #e5e7eb;text-align:center;vertical-align:middle}
+table{width:100%;border-collapse:collapse;min-width:1080px}th,td{padding:8px 6px;border-bottom:1px solid #e5e7eb;text-align:center;vertical-align:middle}
 th{background:#eaf1f8;font-size:.88rem}
 tr.weekend{background:#f8fafc}
 tr.holiday{background:#f0fdf4}
@@ -35,13 +35,15 @@ input.time-input.invalid{border-color:#ef4444;background:#fef2f2}
 
 .calc-cell{font-weight:500;white-space:nowrap;font-size:.9rem;color:#334155}
 .calc-cell.has-val{color:#1e3a8a;font-weight:600}
+.calc-cell.ex-hol.has-val{color:#15803d;font-weight:600}
 .holiday-btn{border:1px solid #cbd5e1;border-radius:8px;padding:6px 10px;background:#f8fafc;color:#64748b;font-weight:600;font-size:.8rem;cursor:pointer;margin:0;transition:all .15s}
 .holiday-btn:hover{background:#f1f5f9}
 .holiday-btn.active{background:#16a34a;border-color:#15803d;color:white}
 .holiday-btn.active:hover{background:#15803d}
-.totals{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:16px}
+.totals{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-top:16px}
 .total-card{font-size:1rem;font-weight:bold;padding:14px;background:#e8f5e9;border-radius:10px}
 .total-card.extra{background:#eff6ff;color:#1e3a8a}
+.total-card.hol{background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0}
 button#clear{border:0;border-radius:9px;padding:10px 14px;background:#245b8f;color:white;font-weight:600;cursor:pointer;margin-top:14px}
 .note{color:#64748b;font-size:.9rem;margin-top:12px}.day{width:46px}
 @media(max-width:600px){body{padding:8px}main{padding:12px}th,td{padding:4px;font-size:.82rem}input.time-input{width:74px;padding:5px}.shifts-col{min-width:210px}}
@@ -66,7 +68,8 @@ button#clear{border:0;border-radius:9px;padding:10px 14px;background:#245b8f;col
   <th>Horas</th>
   <th>Horas extras</th>
   <th>Horas extras (sábado)</th>
-  <th>Horas extras (domingos y feriados)</th>
+  <th>Horas extras (domingo)</th>
+  <th>Horas extras (feriado)</th>
   <th>Observaciones</th>
 </tr>
 </thead>
@@ -77,14 +80,16 @@ button#clear{border:0;border-radius:9px;padding:10px 14px;background:#245b8f;col
   <div class="total-card" id="total-normal">Total horas normales: 0 h</div>
   <div class="total-card extra" id="total-extra">Horas extras: 0 h</div>
   <div class="total-card extra" id="total-sat">Extras (sábado): 0 h</div>
-  <div class="total-card extra" id="total-sun">Extras (dom. y feriados): 0 h</div>
+  <div class="total-card extra" id="total-sun">Extras (domingo): 0 h</div>
+  <div class="total-card hol" id="total-hol">Extras (feriado): 0 h</div>
 </div>
 <button id="clear">Borrar registros del mes</button>
 <p class="note">
   • <strong>Turnos que cruzan medianoche:</strong> si entrás un sábado a las 18:00 y salís a las 01:00 del domingo, las horas hasta las 00:00 (6 h) suman en sábado y la hora de 00:00 a 01:00 (1 h) se imputa automáticamente al domingo.<br>
   • <strong>Lunes a viernes:</strong> hasta las "Horas laborales por día" cuentan como horas normales; el excedente pasa automáticamente a <em>Horas extras</em>.<br>
   • <strong>Sábados:</strong> todas las horas trabajadas van a <em>Horas extras (sábado)</em>.<br>
-  • <strong>Domingos o días marcados como Feriado:</strong> todas las horas trabajadas van a <em>Horas extras (domingos y feriados)</em>.
+  • <strong>Domingos:</strong> todas las horas trabajadas van a <em>Horas extras (domingo)</em>.<br>
+  • <strong>Feriados:</strong> si el día está marcado como Feriado, todas sus horas trabajadas van a <em>Horas extras (feriado)</em> (con prioridad sobre el día de la semana).
 </p>
 </main>
 <script>
@@ -203,7 +208,7 @@ function load(){
     let tr=document.createElement('tr');
     if(d>days){
       tr.style.opacity='.35';
-      tr.innerHTML=`<td>${d}</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td>`;
+      tr.innerHTML=`<td>${d}</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td>`;
       tbody.append(tr);continue;
     }
     let dateObj=new Date(yr,mo,d);
@@ -234,6 +239,7 @@ function load(){
       <td class="ex-normal calc-cell">—</td>
       <td class="ex-sat calc-cell">—</td>
       <td class="ex-sun calc-cell">—</td>
+      <td class="ex-hol calc-cell">—</td>
       <td><input type="text" class="note-input" data-day="${d}" data-field="note" value="${v.note||''}" placeholder="(opcional)"></td>`;
     tbody.append(tr);
   }
@@ -301,7 +307,7 @@ function calc(){
 
   localStorage.setItem(currentKey(), JSON.stringify(currentMonthData));
 
-  let sumNormal=0, sumEx=0, sumSat=0, sumSun=0;
+  let sumNormal=0, sumEx=0, sumSat=0, sumSun=0, sumHol=0;
   let stdHours=parseFloat(stdInput.value);
   let hasStd=!isNaN(stdHours) && stdHours>0;
   let stdMins=hasStd ? Math.round(stdHours*60) : null;
@@ -313,7 +319,8 @@ function calc(){
     let cellNorm=tr.querySelector('.hours'),
         cellEx=tr.querySelector('.ex-normal'),
         cellSat=tr.querySelector('.ex-sat'),
-        cellSun=tr.querySelector('.ex-sun');
+        cellSun=tr.querySelector('.ex-sun'),
+        cellHol=tr.querySelector('.ex-hol');
     if(!cellNorm) return;
 
     let dow=Number(tr.dataset.dow); // 0=Dom, 1..5=Lun-Vie, 6=Sab
@@ -321,10 +328,12 @@ function calc(){
     let isHol=holBtn ? holBtn.classList.contains('active') : false;
 
     let workedTotal=dayMinutesMap[day]||0;
-    let normMins=0, exMins=0, satMins=0, sunMins=0;
+    let normMins=0, exMins=0, satMins=0, sunMins=0, holMins=0;
 
     if(workedTotal>0){
-      if(isHol || dow===0){
+      if(isHol){
+        holMins=workedTotal;
+      } else if(dow===0){
         sunMins=workedTotal;
       } else if(dow===6){
         satMins=workedTotal;
@@ -342,21 +351,25 @@ function calc(){
     sumEx+=exMins;
     sumSat+=satMins;
     sumSun+=sunMins;
+    sumHol+=holMins;
 
     cellNorm.textContent=fmtCell(normMins);
     cellEx.textContent=fmtCell(exMins);
     cellSat.textContent=fmtCell(satMins);
     cellSun.textContent=fmtCell(sunMins);
+    cellHol.textContent=fmtCell(holMins);
 
     cellEx.classList.toggle('has-val', exMins>0);
     cellSat.classList.toggle('has-val', satMins>0);
     cellSun.classList.toggle('has-val', sunMins>0);
+    cellHol.classList.toggle('has-val', holMins>0);
   });
 
   document.getElementById('total-normal').textContent=`Total horas normales: ${fmtTotal(sumNormal)}`;
   document.getElementById('total-extra').textContent=`Horas extras: ${fmtTotal(sumEx)}`;
   document.getElementById('total-sat').textContent=`Extras (sábado): ${fmtTotal(sumSat)}`;
-  document.getElementById('total-sun').textContent=`Extras (dom. y feriados): ${fmtTotal(sumSun)}`;
+  document.getElementById('total-sun').textContent=`Extras (domingo): ${fmtTotal(sumSun)}`;
+  document.getElementById('total-hol').textContent=`Extras (feriado): ${fmtTotal(sumHol)}`;
 }
 
 // Eventos de botones dentro de la tabla (Feriado, +, Eliminar turno)
